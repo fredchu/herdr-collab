@@ -112,3 +112,30 @@ def test_clis_in_briefing_and_stdout(tmp_path):
     body = (tmp_path / "collab" / f"{today()}-t5" / "briefing.md").read_text()
     assert "--model opus" in body                     # 每席模型留紀錄
     assert "--model opus" in p.stdout                  # 開 pane 指令帶對的 CLI
+
+
+def _fake(tmp_path, name, body):
+    b = tmp_path / "bin"
+    b.mkdir(exist_ok=True)
+    f = b / name
+    f.write_text(body)
+    f.chmod(0o755)
+    return b
+
+
+def test_quota_prefers_cc_quota_and_stays_out_of_briefing(tmp_path):
+    _fake(tmp_path, "agent-orch", "#!/bin/sh\necho '{\"bucket\":\"x\",\"used_pct\":99,\"decision\":\"wait\"}'\n")
+    b = _fake(tmp_path, "cc-quota", "#!/bin/sh\necho '{\"source\":\"orca\",\"bucket\":\"weekly\",\"used_pct\":61,\"decision\":\"allow\"}'\n")
+    env = {"HERDR_COLLAB_DIR": str(tmp_path / "collab"), "PATH": f"{b}:/usr/bin:/bin"}
+    p = subprocess.run([sys.executable, str(SCRIPT), "--topic", "quota-check"], capture_output=True, text=True, env=env)
+    assert p.returncode == 0, p.stderr
+    assert "quota[claude]: bucket=weekly used_pct=61 decision=allow" in p.stdout
+    assert "used_pct=99" not in p.stdout
+    body = (tmp_path / "collab" / f"{today()}-quota-check" / "briefing.md").read_text()
+    assert "used_pct" not in body and "decision=" not in body
+
+
+def test_quota_skips_without_tools(tmp_path):
+    p = run(tmp_path, "--topic", "no-quota-tool")
+    assert p.returncode == 0, p.stderr
+    assert "quota: SKIP" in p.stdout

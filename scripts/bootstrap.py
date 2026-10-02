@@ -5,7 +5,10 @@
 """
 import argparse
 import os
+import json
 import re
+import shutil
+import subprocess
 import sys
 from datetime import date
 from pathlib import Path
@@ -72,6 +75,26 @@ ROLE_HINTS = {
 }
 
 
+def quota_lines():
+    """開席前查額度：有 cc-quota（quota gate 與 Orca 互為替代）就用它，否則 agent-orch，都沒有就跳過。"""
+    if shutil.which("cc-quota"):
+        cmd = ["cc-quota", "--provider"]
+    elif shutil.which("agent-orch"):
+        cmd = ["agent-orch", "quota", "check", "--provider"]
+    else:
+        return ["quota: SKIP（找不到 cc-quota 或 agent-orch）"]
+    lines = []
+    for provider in ("claude", "codex"):
+        try:
+            r = subprocess.run(cmd + [provider], capture_output=True, text=True, timeout=90)
+            d = json.loads(r.stdout)
+            lines.append(f"quota[{provider}]: bucket={d.get('bucket', '-')} used_pct={d.get('used_pct', '-')} "
+                         f"decision={d.get('decision')}" + ("" if d.get("decision") == "allow" else "  ⚠️ 不是 allow，先別開席"))
+        except (OSError, ValueError, subprocess.SubprocessError) as e:
+            lines.append(f"quota[{provider}]: SKIP（查詢失敗：{type(e).__name__}）")
+    return lines
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--topic", required=True, help="kebab-case slug")
@@ -126,6 +149,8 @@ def main():
     pane_lines = "\n".join(
         f"     # pane {i+1}（{roles[i]}）→ split 出新 pane → run `{clis[i]}` → 等它就緒"
         for i in range(1, args.sessions))
+    for line in quota_lines():
+        print(line)
     print(f"workdir : {workdir}")
     print(f"briefing: {briefing}")
     print(f"""
