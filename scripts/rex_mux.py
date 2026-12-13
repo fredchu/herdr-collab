@@ -34,6 +34,10 @@ def status(rex, pane):
     record = records[0]
     if record.get('state') not in ('idle', 'working', 'done', 'blocked', 'error'):
         record['state'] = 'idle'
+    # 一格可能有多筆紀錄（例如背景子任務）；任何一筆卡在提示框就算整格卡住。
+    blocked = next((r for r in records if r.get('state') == 'blocked'), None)
+    if blocked:
+        record = dict(record, state='blocked', kind=blocked.get('kind', ''))
     return record
 
 
@@ -57,17 +61,20 @@ def wait(rex, pane, until, timeout):
 
 
 def send(rex, pane, message):
+    if pane == os.environ.get('REX_BLOCK'):
+        fail('未送出：目標是自己這一格')
     try:
         before = status(rex, pane)
-    except subprocess.CalledProcessError:
-        fail(f'未送出：找不到 pane {pane}')
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or '').strip()
+        fail(f'未送出：找不到 pane {pane}' + (f'（{detail}）' if detail else ''))
     if before['state'] == 'unknown':
         fail(f'未送出：{pane} 沒有代理人回報狀態，可能只是 shell，輸入會被當指令執行；'
              f'請先用 rex capture -b {pane} 查看。')
     if before['state'] == 'blocked':
         fail(f"未送出：對方卡在 {before.get('kind', 'blocked')}，輸入可能回答提示框，"
              f'請先用 rex capture -b {pane} 查看。')
-    subprocess.run([rex, 'send', '-b', pane, message], check=True)
+    subprocess.run([rex, 'send', '-b', pane, '--', message], stdin=subprocess.DEVNULL, check=True)
     subprocess.run([rex, 'send-key', '-b', pane, 'enter'], check=True)
     deadline = time.monotonic() + 10
     while time.monotonic() < deadline:
@@ -91,6 +98,8 @@ def main():
     sender.add_argument('pane')
     sender.add_argument('message')
     args = parser.parse_args()
+    if not args.pane.strip():
+        fail('pane 不可為空：空值會讓 Rex 改用自己這一格或目前焦點')
     rex = binary()
     try:
         if args.command == 'wait':

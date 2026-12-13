@@ -52,7 +52,7 @@ else
 fi
 case "$mux" in
     rex)
-        python3 "$script_dir/rex_mux.py" send "$pane" "$message" || exit 2
+        python3 "$script_dir/rex_mux.py" send -- "$pane" "$message" || exit 2
         [ "$lint_broken" = true ] && exit 3
         exit 0 ;;
     herdr) ;;

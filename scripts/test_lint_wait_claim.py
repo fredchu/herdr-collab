@@ -75,6 +75,12 @@ def test_herdr_agent_wait_requires_a_pane_id() -> None:
     assert find_violations(wait_output) == [(1, wait_output)]
 
 
+def test_rex_mux_wait_is_a_handle() -> None:
+    for text in ("等 pi 交件，rex_mux.py wait block:01a2bcde --timeout 600 掛著",
+                 "等 pi 就緒，python3 scripts/rex_mux.py wait block:01a2bcde --until idle,done --timeout 60"):
+        assert find_violations(text) == [], text
+
+
 def test_herdr_agent_wait_until_idle_is_not_a_handle() -> None:
     for text in (
         "等 pi 交件，herdr agent wait w4K:p2 --until idle 掛著",

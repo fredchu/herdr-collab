@@ -16,7 +16,7 @@ IDIOM_RE = re.compile(
 IDENTIFIER = r"[A-Za-z0-9][A-Za-z0-9_-]{5,}"
 HANDLE_RE = re.compile(
     rf"(?:(?:監看|背景|until|Monitor|task[-_ ]?id)[^\n]{{0,40}}\b{IDENTIFIER}\b|ScheduleWakeup"
-    rf"|(?-i:herdr\s+agent\s+wait\s+w\d+[A-Z]?:p\d+\b))",
+    rf"|(?-i:herdr\s+agent\s+wait\s+w\d+[A-Z]?:p\d+\b)|(?-i:rex_mux\.py\s+wait\s+[^\s-]\S*))",
     re.IGNORECASE,
 )
 SENTENCE_END_RE = re.compile(r"(?<=[。！？!?；;])")
@@ -68,7 +68,7 @@ def find_violations(text: str) -> list[tuple[int, str]]:
             continue
         following = sentences[index + 1][1] if index + 1 < len(sentences) else ""
         window = f"{sentence}\n{following}"
-        if re.search(r"--until[\s=]+[\"']?idle\b", window, re.IGNORECASE) or not HANDLE_RE.search(window):
+        if re.search(r"--until[\s=]+[\"']?idle(?![\w,])", window, re.IGNORECASE) or not HANDLE_RE.search(window):
             bad_lines.add(line_number)
     lines = text.splitlines()
     return [(number, lines[number - 1]) for number in sorted(bad_lines)]

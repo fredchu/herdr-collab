@@ -80,7 +80,37 @@ def test_delivery(rex, monkeypatch, command):
     assert result.returncode == 0, result.stderr
     assert f'sent → {PANE}' in result.stderr
     assert [json.loads(line) for line in Path('calls').read_text().splitlines()] == [
-        ['send', '-b', PANE, message], ['send-key', '-b', PANE, 'enter']]
+        ['send', '-b', PANE, '--', message], ['send-key', '-b', PANE, 'enter']]
+
+
+@pytest.mark.parametrize('message', ['- 結論：OK', '---', '-h', '-b=other'])
+def test_dash_messages_sent_verbatim(rex, monkeypatch, message):
+    monkeypatch.setenv('HERDR_COLLAB_MUX', 'rex')
+    result = rex('say', message)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(Path('calls').read_text().splitlines()[0]) == ['send', '-b', PANE, '--', message]
+
+
+def test_empty_pane_refused(rex):
+    result = subprocess.run([sys.executable, str(SCRIPTS / 'rex_mux.py'), 'send', '', 'hi'],
+                            capture_output=True, text=True, timeout=15)
+    assert result.returncode == 2 and 'pane 不可為空' in result.stderr
+    assert not Path('calls').exists()
+
+
+def test_self_pane_refused(rex, monkeypatch):
+    monkeypatch.setenv('REX_BLOCK', PANE)
+    result = rex('send', 'hi')
+    assert result.returncode == 2 and '自己這一格' in result.stderr
+
+
+def test_any_blocked_record_refuses(rex):
+    records = [{'state': 'working', 'updated_at': 'old'}, {'id': 'job', 'state': 'blocked', 'kind': 'permission'}]
+    Path('state.json').write_text(json.dumps({'records': records}))
+    result = subprocess.run([sys.executable, str(SCRIPTS / 'rex_mux.py'), 'send', PANE, 'hi'],
+                            capture_output=True, text=True, timeout=15)
+    assert result.returncode == 2 and 'permission' in result.stderr
+    assert not Path('calls').exists()
 
 
 def test_unconfirmed(rex):
