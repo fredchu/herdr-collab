@@ -1,9 +1,28 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 - 2026-12-14
 
-- 新增 Rex 後端：bootstrap 與 say.sh 自動選擇後端，rex_mux.py 提供狀態查詢、回合等待與送達確認。
-- 查狀態失敗時的訊息改為「查不到 pane 的狀態」，不再一律說找不到 pane；新增 .gitignore 忽略測試快取。
+支援 Rex（superlogical 的終端機多工器）當協作後端。由 pi 實作、agy（Gemini）對抗審查，
+最後在 Rex 裡用兩席實際跑完一次協作（開場→開席→雙向傳訊→等待叫醒→互評→關席）。
+
+### 新功能
+- 後端自動選擇：`HERDR_COLLAB_MUX` 指定優先；未指定時 `HERDR_ENV=1` 用 herdr，否則有 `REX_BLOCK` 用 Rex；`bootstrap.py --mux herdr|rex` 可覆寫
+- 新增 `scripts/rex_mux.py`：`status` 查代理人狀態、`wait` 等回合（先查現況，已完成就直接回，不會空等）、`send` 傳訊息並確認送達
+- `say.sh` 在 Rex 下自動改走 `rex_mux.py send`，送出前照常 lint
+- `bootstrap.py` 在 Rex 下印出 `rex split` 開席與就緒等待指令；briefing 標題註明後端
+- SKILL.md §6 Rex 後端：herdr／Rex 指令對照與 Rex 狀態語意
+
+### 安全
+- 拒絕送出：pane 空白、目標是自己、查不到狀態、沒有代理人回報（可能只是 shell，打字會被當指令執行）、任一紀錄卡在提示框
+- 訊息一律加 `--` 傳給 rex，以「-」開頭的訊息（Markdown 條列、`---`、`-h`、`-b=…`）不再被當成選項
+
+### 修正
+- lint 認得 `rex_mux.py wait <pane>` 當等待把手；`--until idle,done` 不再被誤判成 `--until idle`
+- herdr 舊測試明確指定後端，在 Rex 裡跑測試不再被 `REX_BLOCK` 導去 Rex 路線
+- 查狀態失敗的訊息改為「查不到 pane 的狀態」並附 rex 原始錯誤
+- 新增 `.gitignore` 忽略測試快取
+
+測試 40 → 61。
 
 ## 0.3.0 - 2026-09-20
 
