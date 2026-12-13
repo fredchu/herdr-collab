@@ -67,7 +67,7 @@ def send(rex, pane, message):
         before = status(rex, pane)
     except subprocess.CalledProcessError as exc:
         detail = (exc.stderr or '').strip()
-        fail(f'未送出：找不到 pane {pane}' + (f'（{detail}）' if detail else ''))
+        fail(f'未送出：查不到 pane {pane} 的狀態（pane 不存在或 rex 本身出錯）' + (f'：{detail}' if detail else ''))
     if before['state'] == 'unknown':
         fail(f'未送出：{pane} 沒有代理人回報狀態，可能只是 shell，輸入會被當指令執行；'
              f'請先用 rex capture -b {pane} 查看。')

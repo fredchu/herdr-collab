@@ -113,6 +113,12 @@ def test_any_blocked_record_refuses(rex):
     assert not Path('calls').exists()
 
 
+def test_status_failure_message(rex):
+    result = subprocess.run([sys.executable, str(SCRIPTS / 'rex_mux.py'), 'send', 'block:other', 'hi'],
+                            capture_output=True, text=True, timeout=15)
+    assert result.returncode == 2 and '查不到 pane block:other 的狀態' in result.stderr
+
+
 def test_unconfirmed(rex):
     Path('freeze').touch()
     result = rex('send', 'hello')

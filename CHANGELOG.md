@@ -3,6 +3,7 @@
 ## Unreleased
 
 - 新增 Rex 後端：bootstrap 與 say.sh 自動選擇後端，rex_mux.py 提供狀態查詢、回合等待與送達確認。
+- 查狀態失敗時的訊息改為「查不到 pane 的狀態」，不再一律說找不到 pane；新增 .gitignore 忽略測試快取。
 
 ## 0.3.0 - 2026-09-20
 
