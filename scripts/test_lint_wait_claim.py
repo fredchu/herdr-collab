@@ -164,6 +164,7 @@ def _fake_herdr(tmp_path: Path, behavior: str) -> Path:
 def _say_env(tmp_path: Path, capture: Path | None = None) -> dict[str, str]:
     env = os.environ.copy()
     env["PATH"] = f"{tmp_path}:{env.get('PATH', '')}"
+    env["HERDR_COLLAB_MUX"] = "herdr"  # 在 Rex 裡跑測試時，REX_BLOCK 不可把這些 herdr 測試導去 Rex
     if capture:
         env["HERDR_CAPTURE"] = str(capture)
     return env

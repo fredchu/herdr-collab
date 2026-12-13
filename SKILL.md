@@ -1,13 +1,13 @@
 ---
 name: herdr-collab
 version: 0.3.0
-description: 啟動 herdr 多 session 對抗協作——在同一台機器開 2-3 個 peer coding agent session 互相挑錯、分工實作與驗證。當用戶說「開 herdr 協作」「herdr 多 session」「開一個 pane 一起做」「找另一個 session 協作/驗證」「雙 session 對抗」時使用。也適用於用戶描述了一個爆炸半徑大、有可驗證 ground truth、需要「實作者＋獨立驗證者」結構的任務並暗示要多顆腦。不適用於：平行 fan-out 苦力（用 subagent/多 agent 編排——它們繼承派工者的 frame 挑不了錯，peer 才能）、例行任務、單檔修改、探索式研究（context 該集中一顆腦）。
+description: 啟動 herdr 多 session 對抗協作——在同一台機器開 2-3 個 peer coding agent session 互相挑錯、分工實作與驗證。當用戶說「開 herdr 協作」「herdr 多 session」「開 rex 協作」「rex 多 session」「開一個 pane 一起做」「找另一個 session 協作/驗證」「雙 session 對抗」時使用。也適用於用戶描述了一個爆炸半徑大、有可驗證 ground truth、需要「實作者＋獨立驗證者」結構的任務並暗示要多顆腦。不適用於：平行 fan-out 苦力（用 subagent/多 agent 編排——它們繼承派工者的 frame 挑不了錯，peer 才能）、例行任務、單檔修改、探索式研究（context 該集中一顆腦）。
 ---
 
 # herdr-collab — 多 session 對抗協作
 
 > 方法論與失效模式詳見本 skill 的 `references/playbook.md`（先讀）。
-> 前置：在 herdr 內執行（`HERDR_ENV=1`）、有可用的 coding agent CLI。
+> 前置：在 herdr（`HERDR_ENV=1`）或 Rex（已設定 `REX_BLOCK`）內執行、有可用的 coding agent CLI。
 > 本質：peer session 沒有共享錨定，能真正挑錯；subagent 繼承派工者的 prompt，挑不了。
 
 ## 環境變數（客製化點，都有預設值）
@@ -71,7 +71,7 @@ python3 <本 skill 目錄>/scripts/bootstrap.py \
   - 「等」這個字只准跟一個會叫醒你的東西一起出現。
   - 聲稱要等待之前強制先回答：「我手上哪一行需要對方的輸出？」答不出具體哪一行＝不需要等。
   - 叫醒為空連續 2 次時，等待者強制做三個動作：`herdr agent get <pane>`、`herdr pane read <pane> --lines 40`、查上一則 `say.sh` exit code；三個做完才准再掛。`done` 不等於做完，對方可能把工作丟背景。
-  - 把手可用 `herdr agent wait <pane> --timeout <ms>`（不帶 `--until`，預設匹配 idle／done／blocked）。掛之前先 `herdr agent wait <pane> --until working --timeout 5000` 確認對方真的起了回合，否則會立刻拿到上一回合的舊 done。`--until idle` 對沒被 focus 的 peer pane 永遠不醒，不准用（herdr 只用「有沒有被看過」分 done 與 idle，peer pane 沒人看）。`pane wait-output` 會對到既有字樣與你自己送進去的提示行，不能當把手。
+  - 把手可用 `herdr agent wait <pane> --timeout <ms>`（不帶 `--until`，預設匹配 idle／done／blocked）。掛之前先 `herdr agent wait <pane> --until working --timeout 5000` 確認對方真的起了回合，否則會立刻拿到上一回合的舊 done。`--until idle` 對沒被 focus 的 peer pane 永遠不醒，不准用（herdr 只用「有沒有被看過」分 done 與 idle，peer pane 沒人看）。`pane wait-output` 會對到既有字樣與你自己送進去的提示行，不能當把手。Rex 請用 `rex_mux.py wait`（見 §6）。
 - 二、動手前一行宣告「我來跑 X」。
   - 十秒宣告換掉整個共用待辦清單：規則一會讓兩席同時做同一件事，不先宣告就會造成雙倍成本。
   - 完成也要宣告完整句：「X 做完了，產物在 Y」。
@@ -109,3 +109,17 @@ python3 <本 skill 目錄>/scripts/bootstrap.py \
 - commit 前用 `git status --porcelain` 逐檔對照所有權表；不在表裡的檔不進 commit。
 - 逐席三選一：關閉；保留（寫明原因與期限，並在 `OPEN-ITEMS.md` 登記 pane id）；交棒（新任務重發 briefing，並明送「本協作結束，你原角色作廢」）。接棒時同樣要對舊席明送角色作廢。
 - 互評一句：各自指出對方本輪最大的錯（方法層優先），值得的寫進你的教訓庫
+
+## 6. Rex 後端
+
+| herdr | Rex |
+|---|---|
+| `herdr pane split` / `herdr pane run` | `rex split`，回傳 JSON 的 `block_ids[0]` 就是新 pane ID |
+| `herdr agent prompt` | `scripts/say.sh` 自動選後端，照常 lint |
+| `herdr agent wait` | `python3 scripts/rex_mux.py wait <pane>`（逾時單位為秒） |
+| `herdr agent get` | `python3 scripts/rex_mux.py status <pane>` |
+| `herdr pane read` | `rex capture -b <pane>` |
+
+沒人看的 Rex pane 回合結束後會停在 `done`，不會自行轉成 `idle`。跟 herdr 一樣，先用 `python3 scripts/rex_mux.py wait <pane> --until working --timeout 5` 確認對方已起回合，再掛不帶 `--until` 的等待把手，否則可能立刻讀到舊的 `done`。`rex wait` 只等程序退出，不能等回合。
+
+`say.sh` 遇到 `blocked` 會拒絕輸入，以免替對方回答提示框；狀態為 `unknown`（pane 裡沒有代理人回報，可能只是 shell）也拒絕，以免訊息被當指令執行。兩種都先用 `rex capture -b <pane>` 查明。

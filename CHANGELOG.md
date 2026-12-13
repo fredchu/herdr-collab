@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- 新增 Rex 後端：bootstrap 與 say.sh 自動選擇後端，rex_mux.py 提供狀態查詢、回合等待與送達確認。
+
 ## 0.3.0 - 2026-09-20
 
 把 Orca（stablyai/orca）編排層值得學的做法整合進來。Fable 對抗審查砍掉不適合對等結構的部分，

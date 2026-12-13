@@ -43,6 +43,22 @@ elif [ "$lint_rc" -ne 0 ]; then
     cat "$lint_out" >&2
 fi
 
+if [ "${HERDR_COLLAB_MUX+x}" = x ]; then
+    mux=$HERDR_COLLAB_MUX
+elif [ "${HERDR_ENV:-}" != 1 ] && [ -n "${REX_BLOCK:-}" ]; then
+    mux=rex
+else
+    mux=herdr
+fi
+case "$mux" in
+    rex)
+        python3 "$script_dir/rex_mux.py" send "$pane" "$message" || exit 2
+        [ "$lint_broken" = true ] && exit 3
+        exit 0 ;;
+    herdr) ;;
+    *) echo 'HERDR_COLLAB_MUX 必須是 herdr 或 rex' >&2; exit 64 ;;
+esac
+
 # Prefer coreutils timeout when present; macOS/Bash 3.2 gets an equivalent watchdog.
 if command -v timeout >/dev/null 2>&1; then
     timeout 20 herdr agent prompt "$pane" "$message" >"$send_out" 2>"$send_err"

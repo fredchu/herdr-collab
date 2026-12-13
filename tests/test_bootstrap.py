@@ -18,6 +18,37 @@ def today():
     return f"{date.today():%Y%m%d}"
 
 
+def run_mux(tmp_path, *args, **env):
+    return subprocess.run([sys.executable, str(SCRIPT), '--topic', 'mux', *args],
+                          capture_output=True, text=True,
+                          env={'HERDR_COLLAB_DIR': str(tmp_path), 'PATH': '/usr/bin:/bin',
+                               'REX_BLOCK': 'block:123', **env})
+
+
+def test_rex_detection(tmp_path):
+    p = run_mux(tmp_path)
+    assert p.returncode == 0, p.stderr
+    assert 'rex split' in p.stdout and 'herdr pane split' not in p.stdout
+    assert '你的 REX_BLOCK 值' in p.stdout
+    assert 'wait <pane> --until idle,done --timeout 60' in p.stdout
+    assert '（Rex 多 session 協作）' in (tmp_path / f'{today()}-mux/briefing.md').read_text()
+
+
+def test_herdr_precedence(tmp_path):
+    p = run_mux(tmp_path, HERDR_ENV='1')
+    assert p.returncode == 0 and 'herdr pane split' in p.stdout
+
+
+def test_invalid_mux(tmp_path):
+    p = run_mux(tmp_path, HERDR_COLLAB_MUX='invalid')
+    assert p.returncode != 0 and 'HERDR_COLLAB_MUX' in p.stderr
+
+
+def test_mux_flag_overrides_env(tmp_path):
+    p = run_mux(tmp_path, '--mux', 'rex', HERDR_COLLAB_MUX='herdr')
+    assert p.returncode == 0 and 'rex split' in p.stdout
+
+
 def test_normal_topic(tmp_path):
     p = run(tmp_path, "--topic", "fix-parser")
     assert p.returncode == 0, p.stderr

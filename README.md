@@ -9,6 +9,8 @@ splitting work into implementer vs. adversarial verifier who redo each other's a
 with independent methods. Peers hold no shared anchoring, so they can genuinely
 challenge each other — subagents inherit the dispatcher's frame and cannot.
 
+也支援 Rex。`HERDR_COLLAB_MUX=herdr` 或 `HERDR_COLLAB_MUX=rex` 可指定後端；未指定時，`HERDR_ENV=1` 優先用 herdr，否則 `REX_BLOCK` 非空用 Rex，其餘用 herdr。`bootstrap.py --mux herdr|rex` 可覆寫本次 bootstrap 的選擇。
+
 ## 安裝 Install
 
 ```bash

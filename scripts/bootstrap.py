@@ -7,6 +7,7 @@ import argparse
 import os
 import json
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -18,7 +19,7 @@ COLLAB_DIR = Path(os.environ.get("HERDR_COLLAB_DIR", str(Path.home() / ".claude/
 AGENT_CLI = os.environ.get("HERDR_COLLAB_AGENT_CLI", "claude --dangerously-skip-permissions")
 SAY_SH = Path(__file__).resolve().with_name("say.sh")
 
-BRIEFING = """# briefing — {topic}（herdr 多 session 協作）
+BRIEFING = """# briefing — {topic}（{backend} 多 session 協作）
 
 > 發起：{initiator_note}
 > 共用工作目錄：{workdir}
@@ -105,7 +106,13 @@ def main():
                     help="逗號分隔的每席啟動指令（含模型旗標），數量=sessions；"
                          "首位=發起 session（已在跑，填 -）。省略則全 peer 用預設 CLI。"
                          "須用 --clis=... 等號形式（值以 - 開頭）；指令本身不可含逗號")
+    ap.add_argument('--mux', choices=('herdr', 'rex'))
     args = ap.parse_args()
+    mux = args.mux or os.environ.get('HERDR_COLLAB_MUX')
+    if mux is None:
+        mux = 'rex' if os.environ.get('HERDR_ENV') != '1' and os.environ.get('REX_BLOCK') else 'herdr'
+    if mux not in ('herdr', 'rex'):
+        sys.exit('ERROR: HERDR_COLLAB_MUX 必須是 herdr 或 rex')
 
     # --topic slug 化：agent 常直接從任務描述生成 topic，可能夾帶路徑成分或空白。
     # 先剝掉所有路徑成分再只留文字/連字號（\w 含中文，保留中文 topic）。
@@ -142,13 +149,24 @@ def main():
         for i, r in enumerate(roles))
     briefing = workdir / "briefing.md"
     briefing.write_text(BRIEFING.format(
-        topic=slug, workdir=workdir,
+        topic=slug, workdir=workdir, backend='Rex' if mux == 'rex' else 'herdr',
         initiator_note="<待填：發起 session 的 agent/model 與 pane>",
         roles_block=roles_block, say_sh=SAY_SH), encoding="utf-8")
 
-    pane_lines = "\n".join(
-        f"     # pane {i+1}（{roles[i]}）→ split 出新 pane → run `{clis[i]}` → 等它就緒"
-        for i in range(1, args.sessions))
+    if mux == 'rex':
+        split_help = 'rex split --help'
+        identity = '你的 REX_BLOCK 值'
+        helper = shlex.quote(str(SAY_SH.with_name('rex_mux.py')))
+        pane_lines = '\n'.join(
+            f'     rex split -b "$REX_BLOCK" --split=right --focus=false --label {shlex.quote(slug + "-" + roles[i])} --interactive --json -- {clis[i]}\n'
+            f'     python3 {helper} wait <pane> --until idle,done --timeout 60'
+            for i in range(1, args.sessions))
+    else:
+        split_help = 'herdr pane split --help && herdr pane run --help'
+        identity = 'herdr pane list 的 agent_session.value'
+        pane_lines = "\n".join(
+            f"     # pane {i+1}（{roles[i]}）→ split 出新 pane → run `{clis[i]}` → 等它就緒"
+            for i in range(1, args.sessions))
     for line in quota_lines():
         print(line)
     print(f"workdir : {workdir}")
@@ -157,10 +175,10 @@ def main():
 下一步（發起 session 執行）：
 1. 填完 briefing 所有 <待填>（品質決定協作品質）
 2. 每個 peer 開一個 pane（先 --help 確認旗標，勿憑記憶猜）：
-     herdr pane split --help && herdr pane run --help
+     {split_help}
 {pane_lines}
 3. 注入啟動訊息：
-     {SAY_SH} <pane> "任務開始。先完整讀 briefing 再動手：{briefing}。讀完回我：你的 session id（herdr pane list 的 agent_session.value）、模型、你是否為本 briefing 作者（應為否），再加上你對角色分工的異議（若有）。不要用 AskUserQuestion 或任何互動式提問工具，問題用 say.sh 送回來。"
+     {SAY_SH} <pane> "任務開始。先完整讀 briefing 再動手：{briefing}。讀完回我：你的 session id（{identity}）、模型、你是否為本 briefing 作者（應為否），再加上你對角色分工的異議（若有）。不要用 AskUserQuestion 或任何互動式提問工具，問題用 say.sh 送回來。"
 4. 收到每個 peer 的確認才進迭代（SKILL.md §3）。""")
 
 
